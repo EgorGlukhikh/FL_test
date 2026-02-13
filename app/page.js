@@ -61,15 +61,10 @@ async function parseSafeJson(response) {
   }
 }
 
-function prettyJson(data) {
-  return JSON.stringify(data, null, 2);
-}
-
 export default function Page() {
   const [form, setForm] = useState(INITIAL_FORM);
   const [errors, setErrors] = useState({});
   const [regions, setRegions] = useState([]);
-  const [activeTab, setActiveTab] = useState('new');
 
   const [regionsLoading, setRegionsLoading] = useState(true);
   const [submitLoading, setSubmitLoading] = useState(false);
@@ -125,8 +120,6 @@ export default function Page() {
     () => !submitLoading && !regionsLoading && !createOrderLoading && !precheckLoading,
     [submitLoading, regionsLoading, createOrderLoading, precheckLoading]
   );
-
-  const hasDebugData = Boolean(submitResponse || createOrderResponse || precheckResponse);
 
   const onFieldChange = (event) => {
     const { name, value } = event.target;
@@ -266,301 +259,204 @@ export default function Page() {
   };
 
   return (
-    <main className="page-root">
-      <aside className="side-rail" aria-label="Навигация">
-        <div className="rail-logo">П</div>
-        <button type="button" className="rail-item active">
-          Главная
-        </button>
-        <button type="button" className="rail-item">
-          Сервисы
-        </button>
-        <button type="button" className="rail-item">
-          Заявки
-        </button>
-        <button type="button" className="rail-item">
-          Профиль
-        </button>
-      </aside>
-
-      <div className="workspace">
-        <header className="top-bar">
-          <div className="top-bar-title">Личный кабинет</div>
-          <div className="top-bar-meta">
-            <span className="meta-chip">Баланс: 0 ₽</span>
-            <span className="meta-avatar">EG</span>
-          </div>
-        </header>
-
-        <section className="hero-banner">
-          <div className="hero-inner">
-            <div className="hero-controls">
-              <button type="button" className="hero-pill">
-                ← На главную
-              </button>
-              <button type="button" className="hero-pill subtle">
-                Сервисы
-              </button>
-            </div>
-
-            <h1>Проверка физического лица</h1>
-            <p>Предварительная проверка собственников перед покупкой недвижимости.</p>
-          </div>
-
-          <div className="hero-figure" aria-hidden="true">
-            <span />
-            <span />
-            <span />
-          </div>
+    <main className="page-wrap">
+      <div className="page-shell">
+        <section className="hero">
+          <h1>Проверка физического лица</h1>
+          <p>Заполните данные клиента, проверьте корректность и отправьте заявку.</p>
         </section>
 
-        <section className="surface-card">
-          <div className="surface-head">
-            <div className="tabs">
-              <button
-                type="button"
-                className={`tab-button ${activeTab === 'new' ? 'active' : ''}`}
-                onClick={() => setActiveTab('new')}>
-                Новая заявка
-              </button>
-              <button
-                type="button"
-                className={`tab-button ${activeTab === 'history' ? 'active' : ''}`}
-                onClick={() => setActiveTab('history')}>
-                История проверок
-              </button>
-            </div>
-
-            <button type="button" className="outline-action">
-              Скачать пример отчета
-            </button>
-          </div>
-
-          {activeTab === 'new' ? (
-            <form onSubmit={onSubmitCheck} className="request-form">
-              <section className="form-section">
-                <h2>Личные данные</h2>
-                <div className="fields-grid">
-                  <div className="field">
-                    <label htmlFor="surname">
-                      {FIELD_TITLES.surname}
-                      <span className="req">*</span>
-                    </label>
-                    <input id="surname" name="surname" value={form.surname} onChange={onFieldChange} />
-                    {errors.surname ? <span className="error">{errors.surname}</span> : null}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="name">
-                      {FIELD_TITLES.name}
-                      <span className="req">*</span>
-                    </label>
-                    <input id="name" name="name" value={form.name} onChange={onFieldChange} />
-                    {errors.name ? <span className="error">{errors.name}</span> : null}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="patronymic">{FIELD_TITLES.patronymic}</label>
-                    <input id="patronymic" name="patronymic" value={form.patronymic} onChange={onFieldChange} />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="birthday">
-                      {FIELD_TITLES.birthday}
-                      <span className="req">*</span>
-                    </label>
-                    <input
-                      id="birthday"
-                      name="birthday"
-                      type="date"
-                      value={form.birthday}
-                      onChange={onFieldChange}
-                    />
-                    {errors.birthday ? <span className="error">{errors.birthday}</span> : null}
-                  </div>
+        <section className="surface">
+          <form onSubmit={onSubmitCheck} className="request-form">
+            <section className="form-section">
+              <h2>Личные данные</h2>
+              <div className="fields-grid">
+                <div className="field">
+                  <label htmlFor="surname">
+                    {FIELD_TITLES.surname}
+                    <span className="req">*</span>
+                  </label>
+                  <input id="surname" name="surname" value={form.surname} onChange={onFieldChange} />
+                  {errors.surname ? <span className="error">{errors.surname}</span> : null}
                 </div>
-              </section>
 
-              <section className="form-section">
-                <h2>Паспортные данные</h2>
-                <div className="fields-grid">
-                  <div className="field">
-                    <label htmlFor="passportSeries">
-                      {FIELD_TITLES.passportSeries}
-                      <span className="req">*</span>
-                    </label>
-                    <input
-                      id="passportSeries"
-                      name="passportSeries"
-                      value={form.passportSeries}
-                      onChange={onFieldChange}
-                      inputMode="numeric"
-                      maxLength={4}
-                    />
-                    {errors.passportSeries ? <span className="error">{errors.passportSeries}</span> : null}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="passportNumber">
-                      {FIELD_TITLES.passportNumber}
-                      <span className="req">*</span>
-                    </label>
-                    <input
-                      id="passportNumber"
-                      name="passportNumber"
-                      value={form.passportNumber}
-                      onChange={onFieldChange}
-                      inputMode="numeric"
-                      maxLength={6}
-                    />
-                    {errors.passportNumber ? <span className="error">{errors.passportNumber}</span> : null}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="passportDate">
-                      {FIELD_TITLES.passportDate}
-                      <span className="req">*</span>
-                    </label>
-                    <input
-                      id="passportDate"
-                      name="passportDate"
-                      type="date"
-                      value={form.passportDate}
-                      onChange={onFieldChange}
-                    />
-                    {errors.passportDate ? <span className="error">{errors.passportDate}</span> : null}
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="region">
-                      {FIELD_TITLES.region}
-                      <span className="req">*</span>
-                    </label>
-                    <select
-                      id="region"
-                      name="region"
-                      value={form.region}
-                      onChange={onFieldChange}
-                      disabled={regionsLoading}>
-                      <option value="">{regionsLoading ? 'Загрузка...' : 'Выберите регион'}</option>
-                      {regions.map((region) => (
-                        <option key={region.value} value={String(region.value)}>
-                          {region.label}
-                        </option>
-                      ))}
-                    </select>
-                    {errors.region ? <span className="error">{errors.region}</span> : null}
-                  </div>
-
-                  <div className="field full">
-                    <label htmlFor="inn">
-                      {FIELD_TITLES.inn}
-                      <span className="req">*</span>
-                    </label>
-                    <input
-                      id="inn"
-                      name="inn"
-                      value={form.inn}
-                      onChange={onFieldChange}
-                      inputMode="numeric"
-                      maxLength={12}
-                    />
-                    {errors.inn ? <span className="error">{errors.inn}</span> : null}
-                  </div>
+                <div className="field">
+                  <label htmlFor="name">
+                    {FIELD_TITLES.name}
+                    <span className="req">*</span>
+                  </label>
+                  <input id="name" name="name" value={form.name} onChange={onFieldChange} />
+                  {errors.name ? <span className="error">{errors.name}</span> : null}
                 </div>
-              </section>
 
-              <section className="form-section">
-                <div className="section-head">
-                  <h2>Параметры отправки</h2>
-                  <button type="button" className="ghost-action" onClick={onPrecheck} disabled={!canPrecheck}>
-                    {precheckLoading ? 'Проверяю...' : 'IRBIS pre-check'}
+                <div className="field">
+                  <label htmlFor="patronymic">{FIELD_TITLES.patronymic}</label>
+                  <input id="patronymic" name="patronymic" value={form.patronymic} onChange={onFieldChange} />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="birthday">
+                    {FIELD_TITLES.birthday}
+                    <span className="req">*</span>
+                  </label>
+                  <input id="birthday" name="birthday" type="date" value={form.birthday} onChange={onFieldChange} />
+                  {errors.birthday ? <span className="error">{errors.birthday}</span> : null}
+                </div>
+              </div>
+            </section>
+
+            <section className="form-section">
+              <h2>Паспортные данные</h2>
+              <div className="fields-grid">
+                <div className="field">
+                  <label htmlFor="passportSeries">
+                    {FIELD_TITLES.passportSeries}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id="passportSeries"
+                    name="passportSeries"
+                    value={form.passportSeries}
+                    onChange={onFieldChange}
+                    inputMode="numeric"
+                    maxLength={4}
+                  />
+                  {errors.passportSeries ? <span className="error">{errors.passportSeries}</span> : null}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="passportNumber">
+                    {FIELD_TITLES.passportNumber}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id="passportNumber"
+                    name="passportNumber"
+                    value={form.passportNumber}
+                    onChange={onFieldChange}
+                    inputMode="numeric"
+                    maxLength={6}
+                  />
+                  {errors.passportNumber ? <span className="error">{errors.passportNumber}</span> : null}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="passportDate">
+                    {FIELD_TITLES.passportDate}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id="passportDate"
+                    name="passportDate"
+                    type="date"
+                    value={form.passportDate}
+                    onChange={onFieldChange}
+                  />
+                  {errors.passportDate ? <span className="error">{errors.passportDate}</span> : null}
+                </div>
+
+                <div className="field">
+                  <label htmlFor="region">
+                    {FIELD_TITLES.region}
+                    <span className="req">*</span>
+                  </label>
+                  <select
+                    id="region"
+                    name="region"
+                    value={form.region}
+                    onChange={onFieldChange}
+                    disabled={regionsLoading}>
+                    <option value="">{regionsLoading ? 'Загрузка...' : 'Выберите регион'}</option>
+                    {regions.map((region) => (
+                      <option key={region.value} value={String(region.value)}>
+                        {region.label}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.region ? <span className="error">{errors.region}</span> : null}
+                </div>
+
+                <div className="field full">
+                  <label htmlFor="inn">
+                    {FIELD_TITLES.inn}
+                    <span className="req">*</span>
+                  </label>
+                  <input
+                    id="inn"
+                    name="inn"
+                    value={form.inn}
+                    onChange={onFieldChange}
+                    inputMode="numeric"
+                    maxLength={12}
+                  />
+                  {errors.inn ? <span className="error">{errors.inn}</span> : null}
+                </div>
+              </div>
+            </section>
+
+            <section className="form-section">
+              <div className="section-head">
+                <h2>Параметры отправки</h2>
+                <button type="button" className="ghost-button" onClick={onPrecheck} disabled={!canPrecheck}>
+                  {precheckLoading ? 'Проверяю...' : 'IRBIS pre-check'}
+                </button>
+              </div>
+
+              <div className="fields-grid">
+                <div className="field">
+                  <label htmlFor="email">{FIELD_TITLES.email}</label>
+                  <input id="email" name="email" value={form.email} onChange={onFieldChange} />
+                </div>
+
+                <div className="field">
+                  <label htmlFor="userId">{FIELD_TITLES.userId}</label>
+                  <input id="userId" name="userId" value={form.userId} onChange={onFieldChange} />
+                </div>
+
+                <div className="field full">
+                  <label htmlFor="channel">
+                    {FIELD_TITLES.channel}
+                    <span className="req">*</span>
+                  </label>
+                  <input id="channel" name="channel" value={form.channel} onChange={onFieldChange} />
+                  {errors.channel ? <span className="error">{errors.channel}</span> : null}
+                </div>
+              </div>
+            </section>
+
+            <section className="confirm-section">
+              <h2>Подтверждение заявки</h2>
+
+              <div className="note">
+                Перед отправкой заявки получите согласие клиента на обработку персональных данных.
+              </div>
+              <div className="note">Отчет будет отправлен на email, если он указан в форме.</div>
+
+              <div className={`status-line ${statusType}`}>{status}</div>
+
+              {paymentUrl ? (
+                <a className="payment-link" href={paymentUrl} target="_blank" rel="noreferrer">
+                  Открыть ссылку на оплату
+                </a>
+              ) : null}
+
+              <div className="checkout-row">
+                <div className="price-placeholder">
+                  <span>Стоимость проверки</span>
+                  <strong>Рассчитывается после валидации заявки</strong>
+                </div>
+
+                <div className="checkout-actions">
+                  <button className="pay-button" type="button" onClick={onCreateOrder} disabled={!canCreateOrder}>
+                    {createOrderLoading ? 'Формирую...' : 'Сформировать ссылку'}
+                  </button>
+                  <button className="submit-button" type="submit" disabled={!canSubmit}>
+                    {submitLoading ? 'Отправляю...' : 'Отправить заявку'}
                   </button>
                 </div>
-
-                <div className="fields-grid">
-                  <div className="field">
-                    <label htmlFor="email">{FIELD_TITLES.email}</label>
-                    <input id="email" name="email" value={form.email} onChange={onFieldChange} />
-                  </div>
-
-                  <div className="field">
-                    <label htmlFor="userId">{FIELD_TITLES.userId}</label>
-                    <input id="userId" name="userId" value={form.userId} onChange={onFieldChange} />
-                  </div>
-
-                  <div className="field full">
-                    <label htmlFor="channel">
-                      {FIELD_TITLES.channel}
-                      <span className="req">*</span>
-                    </label>
-                    <input id="channel" name="channel" value={form.channel} onChange={onFieldChange} />
-                    {errors.channel ? <span className="error">{errors.channel}</span> : null}
-                  </div>
-                </div>
-              </section>
-
-              <section className="confirm-section">
-                <h2>Подтверждение заявки</h2>
-                <button type="button" className="consent-link">
-                  Скачать согласие на обработку персональных данных
-                </button>
-
-                <div className="note">
-                  Перед подтверждением заявки необходимо подписать с клиентом согласие на обработку персональных
-                  данных.
-                </div>
-                <div className="note">После оплаты отчет отправляется на email, если он указан в форме.</div>
-
-                <div className={`status-line ${statusType}`}>{status}</div>
-
-                {paymentUrl ? (
-                  <a className="payment-link" href={paymentUrl} target="_blank" rel="noreferrer">
-                    Открыть сформированную ссылку на оплату
-                  </a>
-                ) : null}
-
-                <div className="checkout-row">
-                  <div className="price-placeholder">
-                    <span>Стоимость проверки</span>
-                    <strong>Рассчитывается после валидации заявки</strong>
-                  </div>
-
-                  <div className="checkout-actions">
-                    <button className="pay-button" type="button" onClick={onCreateOrder} disabled={!canCreateOrder}>
-                      {createOrderLoading ? 'Формирую...' : 'Сформировать ссылку на оплату'}
-                    </button>
-                    <button className="submit-button" type="submit" disabled={!canSubmit}>
-                      {submitLoading ? 'Отправляю...' : 'Отправить заявку'}
-                    </button>
-                  </div>
-                </div>
-              </section>
-            </form>
-          ) : (
-            <div className="history-placeholder">
-              <h3>История проверок</h3>
-              <p>В текущем MVP история не сохраняется. Этот раздел добавим следующим этапом.</p>
-            </div>
-          )}
-
-          <details className="debug-panel" open={hasDebugData}>
-            <summary>Технический ответ сервиса</summary>
-            <div className="debug-grid">
-              <article>
-                <h4>submit-check</h4>
-                <pre>{prettyJson(submitResponse)}</pre>
-              </article>
-              <article>
-                <h4>create-order</h4>
-                <pre>{prettyJson(createOrderResponse)}</pre>
-              </article>
-              <article>
-                <h4>IRBIS pre-check</h4>
-                <pre>{prettyJson(precheckResponse)}</pre>
-              </article>
-            </div>
-          </details>
+              </div>
+            </section>
+          </form>
         </section>
       </div>
     </main>
