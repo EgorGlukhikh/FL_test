@@ -2,7 +2,7 @@ import './globals.css';
 
 export const metadata = {
   title: 'Проверка ФЛ',
-  description: 'Мини-приложение для создания заказа проверки физического лица'
+  description: 'Веб-приложение для подачи заявки на проверку физического лица'
 };
 
 export default function RootLayout({ children }) {
