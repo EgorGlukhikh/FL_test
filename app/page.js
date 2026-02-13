@@ -1,0 +1,451 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
+
+const INITIAL_FORM = {
+  surname: '',
+  name: '',
+  patronymic: '',
+  passportSeries: '',
+  passportNumber: '',
+  passportDate: '',
+  birthday: '',
+  region: '',
+  inn: '',
+  email: '',
+  userId: '',
+  channel: 'LK_PL'
+};
+
+const FIELD_TITLES = {
+  surname: 'Фамилия',
+  name: 'Имя',
+  patronymic: 'Отчество',
+  passportSeries: 'Серия паспорта',
+  passportNumber: 'Номер паспорта',
+  passportDate: 'Дата выдачи паспорта',
+  birthday: 'Дата рождения',
+  region: 'Регион',
+  inn: 'ИНН',
+  email: 'Email (опционально)',
+  userId: 'ID пользователя (опционально)',
+  channel: 'Канал тарифа (для create-order)'
+};
+
+function validateBase(form) {
+  const nextErrors = {};
+
+  if (!form.surname.trim()) nextErrors.surname = 'Укажите фамилию';
+  if (!form.name.trim()) nextErrors.name = 'Укажите имя';
+  if (!form.passportSeries.match(/^\d{4}$/)) nextErrors.passportSeries = 'Должно быть 4 цифры';
+  if (!form.passportNumber.match(/^\d{6}$/)) nextErrors.passportNumber = 'Должно быть 6 цифр';
+  if (!form.passportDate) nextErrors.passportDate = 'Укажите дату';
+  if (!form.birthday) nextErrors.birthday = 'Укажите дату';
+  if (!form.region) nextErrors.region = 'Выберите регион';
+  if (!form.inn.match(/^\d{10,12}$/)) nextErrors.inn = 'ИНН должен быть 10-12 цифр';
+
+  return nextErrors;
+}
+
+function validateCreateOrder(form) {
+  const nextErrors = validateBase(form);
+  if (!form.channel.trim()) nextErrors.channel = 'Укажите канал тарифа';
+  return nextErrors;
+}
+
+async function parseSafeJson(response) {
+  try {
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
+export default function Page() {
+  const [form, setForm] = useState(INITIAL_FORM);
+  const [errors, setErrors] = useState({});
+  const [regions, setRegions] = useState([]);
+
+  const [regionsLoading, setRegionsLoading] = useState(true);
+  const [submitLoading, setSubmitLoading] = useState(false);
+  const [createOrderLoading, setCreateOrderLoading] = useState(false);
+  const [precheckLoading, setPrecheckLoading] = useState(false);
+
+  const [status, setStatus] = useState('Инициализация...');
+  const [statusType, setStatusType] = useState('');
+
+  const [paymentUrl, setPaymentUrl] = useState('');
+  const [submitResponse, setSubmitResponse] = useState(null);
+  const [createOrderResponse, setCreateOrderResponse] = useState(null);
+  const [precheckResponse, setPrecheckResponse] = useState(null);
+
+  useEffect(() => {
+    const loadRegions = async () => {
+      try {
+        setRegionsLoading(true);
+        const response = await fetch('/api/fl/regions', { cache: 'no-store' });
+        const body = await parseSafeJson(response);
+
+        if (!response.ok) {
+          throw new Error(body?.error || 'Не удалось загрузить регионы');
+        }
+
+        const normalized = Array.isArray(body) ? body : [];
+        normalized.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+        setRegions(normalized);
+        setStatus('Регионы загружены. Можно отправлять проверку.');
+        setStatusType('success');
+      } catch (error) {
+        setStatus(error.message || 'Ошибка загрузки регионов');
+        setStatusType('error');
+      } finally {
+        setRegionsLoading(false);
+      }
+    };
+
+    loadRegions();
+  }, []);
+
+  const canSubmit = useMemo(
+    () => !submitLoading && !regionsLoading && !createOrderLoading,
+    [submitLoading, regionsLoading, createOrderLoading]
+  );
+
+  const onFieldChange = (event) => {
+    const { name, value } = event.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+    if (errors[name]) {
+      setErrors((prev) => ({ ...prev, [name]: undefined }));
+    }
+  };
+
+  const onPrecheck = async () => {
+    const validationErrors = validateBase(form);
+    setErrors(validationErrors);
+    setPaymentUrl('');
+    setCreateOrderResponse(null);
+
+    if (Object.keys(validationErrors).length > 0) {
+      setStatus('Исправьте ошибки формы');
+      setStatusType('error');
+      return;
+    }
+
+    try {
+      setPrecheckLoading(true);
+      setStatus('Проверка данных через IRBIS...');
+      setStatusType('');
+
+      const response = await fetch('/api/fl/irbis-client', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form)
+      });
+
+      const body = await parseSafeJson(response);
+      setPrecheckResponse(body);
+
+      if (!response.ok) {
+        throw new Error(body?.error || 'IRBIS вернул ошибку');
+      }
+
+      setStatus('IRBIS pre-check выполнен');
+      setStatusType('success');
+    } catch (error) {
+      setStatus(error.message || 'Ошибка pre-check');
+      setStatusType('error');
+    } finally {
+      setPrecheckLoading(false);
+    }
+  };
+
+  const onSubmitCheck = async (event) => {
+    event.preventDefault();
+
+    const validationErrors = validateBase(form);
+    setErrors(validationErrors);
+    setSubmitResponse(null);
+    setPaymentUrl('');
+
+    if (Object.keys(validationErrors).length > 0) {
+      setStatus('Исправьте ошибки формы');
+      setStatusType('error');
+      return;
+    }
+
+    try {
+      setSubmitLoading(true);
+      setStatus('Отправляю заявку на проверку...');
+      setStatusType('');
+
+      const response = await fetch('/api/fl/submit-check', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(form)
+      });
+
+      const body = await parseSafeJson(response);
+      setSubmitResponse(body);
+
+      if (!response.ok) {
+        throw new Error(body?.error || 'Не удалось отправить заявку');
+      }
+
+      setStatus('Заявка на проверку успешно отправлена');
+      setStatusType('success');
+    } catch (error) {
+      setStatus(error.message || 'Ошибка отправки заявки');
+      setStatusType('error');
+    } finally {
+      setSubmitLoading(false);
+    }
+  };
+
+  const onCreateOrder = async () => {
+    const validationErrors = validateCreateOrder(form);
+    setErrors(validationErrors);
+    setCreateOrderResponse(null);
+    setPaymentUrl('');
+
+    if (Object.keys(validationErrors).length > 0) {
+      setStatus('Исправьте ошибки формы');
+      setStatusType('error');
+      return;
+    }
+
+    try {
+      setCreateOrderLoading(true);
+      setStatus('Пробую сформировать ссылку на оплату...');
+      setStatusType('');
+
+      const response = await fetch('/api/fl/create-order', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          ...form,
+          userId: form.userId ? Number(form.userId) : undefined
+        })
+      });
+
+      const body = await parseSafeJson(response);
+      setCreateOrderResponse(body);
+
+      if (!response.ok) {
+        throw new Error(body?.error || body?.type || 'Ошибка создания заказа');
+      }
+
+      if (body?.url) {
+        setPaymentUrl(body.url);
+      }
+
+      setStatus('Заказ создан');
+      setStatusType('success');
+    } catch (error) {
+      setStatus(error.message || 'Ошибка создания заказа');
+      setStatusType('error');
+    } finally {
+      setCreateOrderLoading(false);
+    }
+  };
+
+  return (
+    <main>
+      <div className="app-shell">
+        <section className="hero">
+          <h1>Проверка физического лица</h1>
+          <p>
+            Осторожный MVP: основной рабочий сценарий через <code>paidPersonCheckRequest</code> и
+            отдельный тест <code>create-order</code>.
+          </p>
+        </section>
+
+        <section className="card">
+          <div className={`status ${statusType}`}>{status}</div>
+        </section>
+
+        <section className="card">
+          <form onSubmit={onSubmitCheck}>
+            <div className="grid">
+              <div className="field">
+                <label htmlFor="surname">{FIELD_TITLES.surname}</label>
+                <input id="surname" name="surname" value={form.surname} onChange={onFieldChange} />
+                {errors.surname ? <span className="error">{errors.surname}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="name">{FIELD_TITLES.name}</label>
+                <input id="name" name="name" value={form.name} onChange={onFieldChange} />
+                {errors.name ? <span className="error">{errors.name}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="patronymic">{FIELD_TITLES.patronymic}</label>
+                <input
+                  id="patronymic"
+                  name="patronymic"
+                  value={form.patronymic}
+                  onChange={onFieldChange}
+                />
+              </div>
+
+              <div className="field">
+                <label htmlFor="region">{FIELD_TITLES.region}</label>
+                <select
+                  id="region"
+                  name="region"
+                  value={form.region}
+                  onChange={onFieldChange}
+                  disabled={regionsLoading}>
+                  <option value="">{regionsLoading ? 'Загрузка...' : 'Выберите регион'}</option>
+                  {regions.map((region) => (
+                    <option key={region.value} value={String(region.value)}>
+                      {region.label}
+                    </option>
+                  ))}
+                </select>
+                {errors.region ? <span className="error">{errors.region}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="passportSeries">{FIELD_TITLES.passportSeries}</label>
+                <input
+                  id="passportSeries"
+                  name="passportSeries"
+                  value={form.passportSeries}
+                  onChange={onFieldChange}
+                  inputMode="numeric"
+                  maxLength={4}
+                />
+                {errors.passportSeries ? <span className="error">{errors.passportSeries}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="passportNumber">{FIELD_TITLES.passportNumber}</label>
+                <input
+                  id="passportNumber"
+                  name="passportNumber"
+                  value={form.passportNumber}
+                  onChange={onFieldChange}
+                  inputMode="numeric"
+                  maxLength={6}
+                />
+                {errors.passportNumber ? <span className="error">{errors.passportNumber}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="passportDate">{FIELD_TITLES.passportDate}</label>
+                <input
+                  id="passportDate"
+                  name="passportDate"
+                  type="date"
+                  value={form.passportDate}
+                  onChange={onFieldChange}
+                />
+                {errors.passportDate ? <span className="error">{errors.passportDate}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="birthday">{FIELD_TITLES.birthday}</label>
+                <input
+                  id="birthday"
+                  name="birthday"
+                  type="date"
+                  value={form.birthday}
+                  onChange={onFieldChange}
+                />
+                {errors.birthday ? <span className="error">{errors.birthday}</span> : null}
+              </div>
+
+              <div className="field full">
+                <label htmlFor="inn">{FIELD_TITLES.inn}</label>
+                <input
+                  id="inn"
+                  name="inn"
+                  value={form.inn}
+                  onChange={onFieldChange}
+                  inputMode="numeric"
+                  maxLength={12}
+                />
+                {errors.inn ? <span className="error">{errors.inn}</span> : null}
+              </div>
+
+              <div className="field">
+                <label htmlFor="email">{FIELD_TITLES.email}</label>
+                <input id="email" name="email" value={form.email} onChange={onFieldChange} />
+              </div>
+
+              <div className="field">
+                <label htmlFor="userId">{FIELD_TITLES.userId}</label>
+                <input id="userId" name="userId" value={form.userId} onChange={onFieldChange} />
+              </div>
+
+              <div className="field full">
+                <label htmlFor="channel">{FIELD_TITLES.channel}</label>
+                <input id="channel" name="channel" value={form.channel} onChange={onFieldChange} />
+                {errors.channel ? <span className="error">{errors.channel}</span> : null}
+              </div>
+            </div>
+
+            <div className="actions">
+              <button
+                className="secondary"
+                type="button"
+                onClick={onPrecheck}
+                disabled={precheckLoading || submitLoading || regionsLoading}>
+                {precheckLoading ? 'Проверяю...' : 'IRBIS pre-check'}
+              </button>
+
+              <button className="primary" type="submit" disabled={!canSubmit}>
+                {submitLoading ? 'Отправляю...' : 'Отправить на проверку'}
+              </button>
+
+              <button
+                className="secondary"
+                type="button"
+                onClick={onCreateOrder}
+                disabled={createOrderLoading || submitLoading || regionsLoading}>
+                {createOrderLoading ? 'Создаю...' : 'Тест create-order'}
+              </button>
+            </div>
+          </form>
+        </section>
+
+        <section className="card">
+          <div className="result">
+            <strong>Ссылка на оплату (если create-order успешен)</strong>
+            <div>
+              {paymentUrl ? (
+                <a className="payment-link" href={paymentUrl} target="_blank" rel="noreferrer">
+                  Открыть оплату
+                </a>
+              ) : (
+                <span className="status">Пока не получена</span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="result">
+            <strong>Ответ submit-check</strong>
+            <code className="block">{JSON.stringify(submitResponse, null, 2)}</code>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="result">
+            <strong>Ответ create-order</strong>
+            <code className="block">{JSON.stringify(createOrderResponse, null, 2)}</code>
+          </div>
+        </section>
+
+        <section className="card">
+          <div className="result">
+            <strong>Ответ IRBIS pre-check</strong>
+            <code className="block">{JSON.stringify(precheckResponse, null, 2)}</code>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
